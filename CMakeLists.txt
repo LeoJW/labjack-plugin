@@ -50,16 +50,6 @@ target_include_directories(${PLUGIN_NAME} PUBLIC ${GUI_BASE_DIR}/JuceLibraryCode
 
 set(GUI_BIN_DIR ${GUI_BASE_DIR}/Build/${CONFIGURATION_FOLDER})
 
-if (NOT CMAKE_LIBRARY_ARCHITECTURE)
-	if (CMAKE_SIZEOF_VOID_P EQUAL 8)
-		set(CMAKE_LIBRARY_ARCHITECTURE "x64")
-		set(NIDAQMX_LINK_DIR ${CMAKE_CURRENT_SOURCE_DIR}/Source/nidaq-api/lib64/msvc/NIDAQmx.lib)
-	else()
-		set(CMAKE_LIBRARY_ARCHITECTURE "x86")
-		set(NIDAQMX_LINK_DIR ${CMAKE_CURRENT_SOURCE_DIR}/Source/nidaq-api/lib32/msvc/NIDAQmx.lib)
-	endif()
-endif()
-
 #Libraries and compiler options
 if(MSVC)
 	target_link_libraries(${PLUGIN_NAME} ${GUI_BIN_DIR}/open-ephys.lib)
@@ -94,20 +84,26 @@ foreach( src_file IN ITEMS ${SRC_FILES})
 	source_group("${group_name}" FILES "${src_file}")
 endforeach()
 
-#Add 
-set(NIDAQMX_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/Source/nidaq-api)
-target_include_directories(${PLUGIN_NAME} PRIVATE ${NIDAQMX_INCLUDE_DIR})
-target_link_libraries(${PLUGIN_NAME} ${NIDAQMX_LINK_DIR})
+find_path(LJM_INCLUDE_DIR LabJackM.h
+    HINTS
+    "C:/Program Files/LabJack/Drivers/include"
+    /usr/local/include
+    /usr/include
+    /opt/homebrew/include
+)
 
-macro(print_all_variables)
-    message(STATUS "print_all_variables------------------------------------------{")
-    get_cmake_property(_variableNames VARIABLES)
-    foreach (_variableName ${_variableNames})
-        message(STATUS "${_variableName}=${${_variableName}}")
-    endforeach()
-    message(STATUS "print_all_variables------------------------------------------}")
-endmacro()
-
-print_all_variables()
+find_library(LJM_LIBRARY LabJackM
+    HINTS
+    "C:/Program Files/LabJack/Drivers/lib"
+    /usr/local/lib
+    /usr/lib
+    /opt/homebrew/lib
+)
 
 
+if (LJM_LIBRARY AND LJM_INCLUDE_DIR)
+    target_link_libraries(${PLUGIN_NAME} ${LJM_LIBRARY})
+    target_include_directories(${PLUGIN_NAME} PRIVATE ${LJM_INCLUDE_DIR})
+else()
+    message(FATAL_ERROR "LabJackM library not found")
+endif()

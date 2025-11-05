@@ -21,28 +21,28 @@
 
 */
 
-#include "NIDAQThread.h"
-#include "NIDAQEditor.h"
+#include "LabJackThread.h"
+#include "LabJackEditor.h"
 #include <stdexcept>
 
-DataThread* NIDAQThread::createDataThread (SourceNode* sn)
+DataThread* LabJackThread::createDataThread (SourceNode* sn)
 {
-    return new NIDAQThread (sn);
+    return new LabJackThread (sn);
 }
 
-std::unique_ptr<GenericEditor> NIDAQThread::createEditor (SourceNode* sn)
+std::unique_ptr<GenericEditor> LabJackThread::createEditor (SourceNode* sn)
 {
-    std::unique_ptr<NIDAQEditor> ed = std::make_unique<NIDAQEditor> (sn, this);
+    std::unique_ptr<LabJackEditor> ed = std::make_unique<LabJackEditor> (sn, this);
 
     editor = ed.get();
 
     return ed;
 }
 
-NIDAQThread::NIDAQThread (SourceNode* sn) : DataThread (sn),
+LabJackThread::LabJackThread (SourceNode* sn) : DataThread (sn),
                                             inputAvailable (false)
 {
-    dm = new NIDAQmxDeviceManager();
+    dm = new LabJackDeviceManager();
 
     dm->scanForDevices();
 
@@ -52,28 +52,27 @@ NIDAQThread::NIDAQThread (SourceNode* sn) : DataThread (sn),
     openConnection();
 }
 
-NIDAQThread::~NIDAQThread()
+LabJackThread::~LabJackThread()
 {
 }
 
-void NIDAQThread::initialize (bool signalChainIsLoading)
+void LabJackThread::initialize (bool signalChainIsLoading)
 {
-    //Used in Neuropixels to initialize probes in background -- not needed for NIDAQ devices
-    //editor->initialize(signalChainIsLoading);
+    //Not needed for LabJack devices
 }
 
-String NIDAQThread::handleConfigMessage (const String& msg)
+String LabJackThread::handleConfigMessage (const String& msg)
 {
     //TODO:
     return " ";
 }
 
-void NIDAQThread::handleBroadcastMessage (const String& msg, const int64 systemTimeMillis)
+void LabJackThread::handleBroadcastMessage (const String& msg, const int64 systemTimeMillis)
 {
     //TODO
 }
 
-void NIDAQThread::updateSettings (OwnedArray<ContinuousChannel>* continuousChannels,
+void LabJackThread::updateSettings (OwnedArray<ContinuousChannel>* continuousChannels,
                                   OwnedArray<EventChannel>* eventChannels,
                                   OwnedArray<SpikeChannel>* spikeChannels,
                                   OwnedArray<DataStream>* dataStreams,
@@ -87,7 +86,7 @@ void NIDAQThread::updateSettings (OwnedArray<ContinuousChannel>* continuousChann
     {
         DataStream::Settings settings {
             getProductName(),
-            "Analog input channels from a NIDAQ device",
+            "Analog input channels from a LabJack device",
             "identifier",
 
             getSampleRate()
@@ -102,7 +101,7 @@ void NIDAQThread::updateSettings (OwnedArray<ContinuousChannel>* continuousChann
 
         DataStream::Settings settings {
             getProductName(),
-            "Analog input channels from a NIDAQ device",
+            "Analog input channels from a LabJack device",
             "identifier",
 
             getSampleRate()
@@ -129,14 +128,14 @@ void NIDAQThread::updateSettings (OwnedArray<ContinuousChannel>* continuousChann
 
         for (int ch = 0; ch < getNumActiveAnalogInputs(); ch++)
         {
-            if (mNIDAQ->ai[ch]->isEnabled())
+            if (mLabJack->ai[ch]->isEnabled())
             {
-                float bitVolts = mNIDAQ->getVoltageRange().max / float (0x7fff);
+                float bitVolts = mLabJack->getVoltageRange().max / 32768.0;
 
                 ContinuousChannel::Settings settings {
                     ContinuousChannel::Type::ADC,
-                    "AI" + String (ch),
-                    "Analog Input channel from a NIDAQ device",
+                    mLabJack->ai[ch]->getName(),
+                    "Analog Input channel from a LabJack device",
                     "identifier",
 
                     bitVolts,
@@ -148,24 +147,27 @@ void NIDAQThread::updateSettings (OwnedArray<ContinuousChannel>* continuousChann
             }
         }
 
-        EventChannel::Settings settings {
-            EventChannel::Type::TTL,
-            getProductName() + "Digital Input Line",
-            "Digital Line from a NIDAQ device containing " + String (mNIDAQ->di.size()) + " inputs",
-            "identifier",
-            currentStream,
-            mNIDAQ->di.size()
-        };
+        if (getNumActiveDigitalInputs() > 0) {
+            EventChannel::Settings settings {
+                EventChannel::Type::TTL,
+                getProductName() + "Digital Input Line",
+                "Digital Line from a LabJack device containing " + String (mLabJack->di.size()) + " inputs",
+                "identifier",
+                currentStream,
+                mLabJack->di.size()
+            };
 
-        eventChannels->add (new EventChannel (settings));
+            eventChannels->add (new EventChannel (settings));
+        }
+
 
         dataStreams->add (new DataStream (*currentStream)); // copy existing stream
     }
 }
 
-Array<NIDAQDevice*> NIDAQThread::getDevices()
+Array<LabJackDevice*> LabJackThread::getDevices()
 {
-    Array<NIDAQDevice*> deviceList;
+    Array<LabJackDevice*> deviceList;
 
     for (int i = 0; i < dm->getNumAvailableDevices(); i++)
         deviceList.add (dm->getDeviceAtIndex (i));
@@ -173,19 +175,19 @@ Array<NIDAQDevice*> NIDAQThread::getDevices()
     return deviceList;
 }
 
-int NIDAQThread::openConnection()
+int LabJackThread::openConnection()
 {
-    mNIDAQ = new NIDAQmx (dm->getDeviceAtIndex (0));
+    mLabJack = new LabJack (dm->getDeviceAtIndex (0));
 
     sourceBuffers.add (new DataBuffer (getNumActiveAnalogInputs(), 10000));
 
-    mNIDAQ->aiBuffer = sourceBuffers.getLast();
+    mLabJack->aiBuffer = sourceBuffers.getLast();
 
     sampleRateIndex = -1;
 
-    for (int i = 0; i < mNIDAQ->sampleRates.size(); i++)
+    for (int i = 0; i < mLabJack->sampleRates.size(); i++)
     {
-        if (mNIDAQ->sampleRates[i] == 30000.0) // default to 30 kHz
+        if (mLabJack->sampleRates[i] == 30000.0) // default to 30 kHz
         {
             sampleRateIndex = i;
             break;
@@ -194,17 +196,17 @@ int NIDAQThread::openConnection()
 
     // otherwise set to highest possible rate
     if (sampleRateIndex == -1)
-        sampleRateIndex = mNIDAQ->sampleRates.size() - 1;
+        sampleRateIndex = mLabJack->sampleRates.size() - 1;
 
     setSampleRate (sampleRateIndex);
 
-    voltageRangeIndex = mNIDAQ->device->voltageRanges.size() - 1;
+    voltageRangeIndex = mLabJack->device->voltageRanges.size() - 1;
     setVoltageRange (voltageRangeIndex);
 
     return 0;
 }
 
-void NIDAQThread::selectFromAvailableDevices()
+void LabJackThread::selectFromAvailableDevices()
 {
     PopupMenu deviceSelect;
     StringArray productNames;
@@ -235,13 +237,13 @@ void NIDAQThread::selectFromAvailableDevices()
     }
 }
 
-void NIDAQThread::updateAnalogChannels()
+void LabJackThread::updateAnalogChannels()
 {
     sourceBuffers.removeLast();
     sourceBuffers.add (new DataBuffer (getNumActiveAnalogInputs(), 10000));
-    mNIDAQ->aiBuffer = sourceBuffers.getLast();
+    mLabJack->aiBuffer = sourceBuffers.getLast();
 
-    for (auto& channel : mNIDAQ->ai)
+    for (auto& channel : mLabJack->ai)
     {
         if (! channel->isEnabled())
             channel->setEnabled (true);
@@ -250,16 +252,16 @@ void NIDAQThread::updateAnalogChannels()
     sourceStreams.clear();
 }
 
-void NIDAQThread::updateDigitalChannels()
+void LabJackThread::updateDigitalChannels()
 {
-    for (auto& channel : mNIDAQ->di)
+    for (auto& channel : mLabJack->di)
     {
         if (! channel->isEnabled())
             channel->setEnabled (true);
     }
 }
 
-int NIDAQThread::swapConnection (String deviceName)
+int LabJackThread::swapConnection (String deviceName)
 {
     int deviceIdx = -1;
 
@@ -269,19 +271,19 @@ int NIDAQThread::swapConnection (String deviceName)
 
         if (dev->getName() == deviceName)
         {
-            mNIDAQ = new NIDAQmx (dev);
+            mLabJack = new LabJack (dev);
 
             sourceBuffers.removeLast();
             sourceBuffers.add (new DataBuffer (getNumActiveAnalogInputs(), 10000));
-            mNIDAQ->aiBuffer = sourceBuffers.getLast();
+            mLabJack->aiBuffer = sourceBuffers.getLast();
 
             deviceIndex = deviceIdx;
             setDeviceIndex (deviceIndex);
 
-            sampleRateIndex = mNIDAQ->sampleRates.size() - 1;
+            sampleRateIndex = mLabJack->sampleRates.size() - 1;
             setSampleRate (sampleRateIndex);
 
-            voltageRangeIndex = mNIDAQ->device->voltageRanges.size() - 1;
+            voltageRangeIndex = mLabJack->device->voltageRanges.size() - 1;
             setVoltageRange (voltageRangeIndex);
 
             sourceStreams.clear();
@@ -295,170 +297,99 @@ int NIDAQThread::swapConnection (String deviceName)
     return deviceIdx;
 }
 
-void NIDAQThread::toggleSourceType (int id)
+void LabJackThread::toggleSourceType (int id)
 {
-    mNIDAQ->toggleSourceType (id);
+    mLabJack->toggleSourceType (id);
 }
 
-SOURCE_TYPE NIDAQThread::getSourceTypeForInput (int index)
+SOURCE_TYPE LabJackThread::getSourceTypeForInput (int index)
 {
-    return mNIDAQ->ai[index]->getSourceType();
+    return mLabJack->ai[index]->getSourceType();
 }
 
-void NIDAQThread::closeConnection()
+void LabJackThread::closeConnection()
 {
 }
 
-bool NIDAQThread::toggleAIChannel (int index)
+bool LabJackThread::toggleAIChannel (int index)
 {
-    mNIDAQ->ai[index]->setEnabled (! mNIDAQ->ai[index]->isEnabled());
-    return mNIDAQ->ai[index]->isEnabled();
+    mLabJack->ai[index]->setEnabled (! mLabJack->ai[index]->isEnabled());
+    return mLabJack->ai[index]->isEnabled();
 }
 
-bool NIDAQThread::toggleDIChannel (int index)
+bool LabJackThread::toggleDIChannel (int index)
 {
-    mNIDAQ->di[index]->setEnabled (! mNIDAQ->di[index]->isEnabled());
-    return mNIDAQ->di[index]->isEnabled();
+    mLabJack->di[index]->setEnabled (! mLabJack->di[index]->isEnabled());
+    return mLabJack->di[index]->isEnabled();
 }
 
-void NIDAQThread::setDeviceIndex (int index)
+void LabJackThread::setDeviceIndex (int index)
 {
     deviceIndex = index;
 }
 
-void NIDAQThread::setVoltageRange (int rangeIndex)
+void LabJackThread::setVoltageRange (int rangeIndex)
 {
     voltageRangeIndex = rangeIndex;
-    mNIDAQ->setVoltageRange (rangeIndex);
+    mLabJack->setVoltageRange (rangeIndex);
 }
 
-void NIDAQThread::setSampleRate (int rateIndex)
+void LabJackThread::setSampleRate (int rateIndex)
 {
     sampleRateIndex = rateIndex;
-    mNIDAQ->setSampleRate (rateIndex);
+    mLabJack->setSampleRate (rateIndex);
 }
 
-float NIDAQThread::getSampleRate()
+float LabJackThread::getSampleRate()
 {
-    return mNIDAQ->getSampleRate();
+    return mLabJack->getSampleRate();
 }
 
-Array<SettingsRange> NIDAQThread::getVoltageRanges()
+Array<SettingsRange> LabJackThread::getVoltageRanges()
 {
-    return mNIDAQ->device->voltageRanges;
+    return mLabJack->device->voltageRanges;
 }
 
-Array<NIDAQ::float64> NIDAQThread::getSampleRates()
+Array<double> LabJackThread::getSampleRates()
 {
-    return mNIDAQ->sampleRates;
+    return mLabJack->sampleRates;
 }
 
-bool NIDAQThread::foundInputSource()
+bool LabJackThread::foundInputSource()
 {
     return inputAvailable;
 }
 
-XmlElement NIDAQThread::getInfoXml()
+XmlElement LabJackThread::getInfoXml()
 {
     //TODO:
-    XmlElement nidaq_info ("NI-DAQmx");
+    XmlElement labjack_info ("LabJack");
     XmlElement* api_info = new XmlElement ("API");
     //api_info->setAttribute("version", api.version);
-    nidaq_info.addChildElement (api_info);
+    labjack_info.addChildElement (api_info);
 
-    return nidaq_info;
+    return labjack_info;
 }
 
 /** Initializes data transfer.*/
-bool NIDAQThread::startAcquisition()
+bool LabJackThread::startAcquisition()
 {
-    mNIDAQ->startThread();
+    mLabJack->startThread();
 
     return true;
 }
 
 /** Stops data transfer.*/
-bool NIDAQThread::stopAcquisition()
+bool LabJackThread::stopAcquisition()
 {
-    if (mNIDAQ->isThreadRunning())
+    if (mLabJack->isThreadRunning())
     {
-        mNIDAQ->signalThreadShouldExit();
+        mLabJack->signalThreadShouldExit();
     }
     return true;
 }
 
-/* DEPRECATED 
-
-void NIDAQThread::setDefaultChannelNames()
-{
-
-	for (int i = 0; i < getNumAnalogInputs(); i++)
-	{
-		ChannelCustomInfo info;
-		info.name = "AI" + String(i + 1);
-		info.gain = mNIDAQ->voltageRange.vmax / float(0x7fff);
-		channelInfo.set(i, info);
-	}
-
-}
-
-bool NIDAQThread::usesCustomNames() const
-{
-	return true;
-}
-
-// Returns the number of virtual subprocessors this source can generate 
-unsigned int NIDAQThread::getNumSubProcessors() const
-{
-	return 1;
-}
-
-// Returns the number of continuous headstage channels the data source can provide.
-int NIDAQThread::getNumDataOutputs(DataChannel::DataChannelTypes type, int subProcessorIdx) const
-{
-	if (subProcessorIdx > 0) return 0;
-
-	int numChans = 0;
-
-	if (type == DataChannel::ADC_CHANNEL)
-	{
-		numChans = getNumAnalogInputs();
-	}
-
-	return numChans;
-}
-
-// Returns the number of TTL channels that each subprocessor generates
-int NIDAQThread::getNumTTLOutputs(int subProcessorIdx) const
-{
-	return getNumDigitalInputs();
-}
-
-
-// Returns the sample rate of the data source.
-float NIDAQThread::getSampleRate(int subProcessorIdx) const
-{
-	return mNIDAQ->samplerate;
-}
-
-float NIDAQThread::getBitVolts(const DataChannel* chan) const
-{
-	return mNIDAQ->voltageRange.vmax / float(0x7fff);
-}
-
-
-void NIDAQThread::setTriggerMode(bool trigger)
-{
-    //TODO
-}
-
-void NIDAQThread::setAutoRestart(bool restart)
-{
-	//TODO
-}
-*/
-
-bool NIDAQThread::updateBuffer()
+bool LabJackThread::updateBuffer()
 {
     return true;
 }

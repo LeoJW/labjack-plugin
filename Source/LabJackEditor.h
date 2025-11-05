@@ -21,26 +21,26 @@
 
 */
 
-#ifndef __NIDAQEDITOR_H__
-#define __NIDAQEDITOR_H__
+#ifndef __LABJACKEDITOR_H__
+#define __LABJACKEDITOR_H__
 
-#include "NIDAQThread.h"
+#include "LabJackThread.h"
 #include <EditorHeaders.h>
 #include <ProcessorHeaders.h>
 
 class UtilityButton;
 /**
 
-User interface for NIDAQmx devices.
+User interface for LabJack devices.
 
 @see SourceNode
 
 */
 class SourceNode;
 
-class NIDAQEditor;
-class NIDAQCanvas;
-class NIDAQInterface;
+class LabJackEditor;
+class LabJackCanvas;
+class LabJackInterface;
 class Annotation;
 class ColorSelector;
 
@@ -58,16 +58,16 @@ private:
 class AIButton : public ToggleButton, public Timer
 {
 public:
-    AIButton (int id, NIDAQThread* thread);
+    AIButton (int id, LabJackThread* thread);
 
     void setId (int id);
     int getId();
     void setEnabled (bool);
     void timerCallback();
 
-    NIDAQThread* thread;
+    LabJackThread* thread;
 
-    friend class NIDAQEditor;
+    friend class LabJackEditor;
 
 private:
     void paintButton (Graphics& g, bool isMouseOver, bool isButtonDown);
@@ -79,16 +79,16 @@ private:
 class DIButton : public ToggleButton, public Timer
 {
 public:
-    DIButton (int id, NIDAQThread* thread);
+    DIButton (int id, LabJackThread* thread);
 
     void setId (int id);
     int getId();
     void setEnabled (bool);
     void timerCallback();
 
-    NIDAQThread* thread;
+    LabJackThread* thread;
 
-    friend class NIDAQEditor;
+    friend class LabJackEditor;
 
 private:
     void paintButton (Graphics& g, bool isMouseOver, bool isButtonDown);
@@ -100,7 +100,7 @@ private:
 class SourceTypeButton : public TextButton, public Timer
 {
 public:
-    SourceTypeButton (int id, NIDAQThread* thread, SOURCE_TYPE source);
+    SourceTypeButton (int id, LabJackThread* thread, SOURCE_TYPE source);
 
     void setId (int id);
     int getId();
@@ -109,9 +109,9 @@ public:
 
     void update (SOURCE_TYPE sourceType);
 
-    NIDAQThread* thread;
+    LabJackThread* thread;
 
-    friend class NIDAQEditor;
+    friend class LabJackEditor;
 
 private:
     int id;
@@ -121,7 +121,7 @@ private:
 class FifoMonitor : public Component, public Timer
 {
 public:
-    FifoMonitor (NIDAQThread* thread);
+    FifoMonitor (LabJackThread* thread);
 
     void setFillPercentage (float percentage);
 
@@ -131,27 +131,27 @@ private:
     void paint (Graphics& g);
 
     float fillPercentage;
-    NIDAQThread* thread;
+    LabJackThread* thread;
     int id;
 };
 
 class BackgroundLoader : public Thread
 {
 public:
-    BackgroundLoader (NIDAQThread* t, NIDAQEditor* e);
+    BackgroundLoader (LabJackThread* t, LabJackEditor* e);
     ~BackgroundLoader();
     void run();
 
 private:
-    NIDAQThread* t;
-    NIDAQEditor* e;
+    LabJackThread* t;
+    LabJackEditor* e;
 };
 
 class PopupConfigurationWindow : public Component, public ComboBox::Listener, public Button::Listener
 {
 public:
     /** Constructor */
-    PopupConfigurationWindow (NIDAQEditor* editor);
+    PopupConfigurationWindow (LabJackEditor* editor);
 
     /** Destructor */
     ~PopupConfigurationWindow() {}
@@ -162,7 +162,7 @@ public:
     void paint (Graphics& g) override;
 
 private:
-    NIDAQEditor* editor;
+    LabJackEditor* editor;
 
     ScopedPointer<Label> analogLabel;
     ScopedPointer<ComboBox> analogChannelCountSelect;
@@ -176,14 +176,14 @@ private:
     OwnedArray<ToggleButton> digitalPortButtons;
 };
 
-class NIDAQEditor : public GenericEditor, public ComboBox::Listener, public Button::Listener
+class LabJackEditor : public GenericEditor, public ComboBox::Listener, public Button::Listener
 {
 public:
     /** Constructor */
-    NIDAQEditor (GenericProcessor* parentNode, NIDAQThread* thread);
+    LabJackEditor (GenericProcessor* parentNode, LabJackThread* thread);
 
     /** Destructor */
-    virtual ~NIDAQEditor();
+    virtual ~LabJackEditor();
 
     void draw();
 
@@ -232,9 +232,9 @@ private:
 
     PopupConfigurationWindow* currentConfigWindow;
 
-    NIDAQThread* thread;
+    LabJackThread* thread;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NIDAQEditor);
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LabJackEditor);
 };
 
-#endif // __RHD2000EDITOR_H_2AD3C591__
+#endif // __LABJACKEDITOR_H__

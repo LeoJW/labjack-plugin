@@ -21,8 +21,8 @@
 
 */
 
-#include "NIDAQEditor.h"
-#include "NIDAQThread.h"
+#include "LabJackEditor.h"
+#include "LabJackThread.h"
 
 EditorBackground::EditorBackground (int nAI, int nDI) : nAI (nAI), nDI (nDI) {}
 
@@ -66,29 +66,15 @@ void EditorBackground::paint (Graphics& g)
                 4,
                 1);
 
-            /*
-			g.drawRoundedRectangle(
-			aiChanOffsetX + colIndex * paddingX * aiChanWidth + aiChanWidth - aiChanWidth / 3,
-			16 + paddingY * aiChanHeight * rowIndex,
-			aiChanWidth / 3 - 4, 14, 1, 0.4);
-			*/
-
             g.setColour (findColour (ThemeColours::defaultText));
             g.setFont (10);
             g.drawText (
-                String ("AI") + String (i),
+                String ("AIN") + String (i),
                 5 + aiChanOffsetX + paddingX * colIndex * aiChanWidth,
                 7 + aiChanOffsetY + paddingY * rowIndex * aiChanHeight,
-                20,
+                30,
                 10,
                 Justification::centredLeft);
-
-            /*
-			g.drawText(String("FS"),
-			51 + aiChanOffsetX + paddingX * colIndex * aiChanWidth,
-			7 + aiChanOffsetY + paddingY * rowIndex * aiChanHeight,
-			20, 10, Justification::centredLeft);
-			*/
         }
 
         /* Draw DI lines */
@@ -125,10 +111,10 @@ void EditorBackground::paint (Graphics& g)
             if (i >= 10)
                 g.setFont (8);
             g.drawText (
-                "DI" + String (i),
+                "FIO" + String (i),
                 5 + diChanOffsetX + paddingX * colIndex * diChanWidth,
                 7 + diChanOffsetY + paddingY * rowIndex * diChanHeight,
-                20,
+                30,
                 10,
                 Justification::centredLeft);
         }
@@ -141,18 +127,10 @@ void EditorBackground::paint (Graphics& g)
         g.drawText (String ("DEVICE"), settingsOffsetX, 13, 100, 10, Justification::centredLeft);
         g.drawText (String ("SAMPLE RATE"), settingsOffsetX, 47, 100, 10, Justification::centredLeft);
         g.drawText (String ("AI VOLTAGE RANGE"), settingsOffsetX, 80, 100, 10, Justification::centredLeft);
-
-        /*
-		g.drawText(String("USAGE"), settingsOffsetX, 77, 100, 10, Justification::centredLeft);
-		g.setFont(8);
-		g.drawText(String("0"), settingsOffsetX, 100, 50, 10, Justification::centredLeft);
-		g.drawText(String("100"), settingsOffsetX + 65, 100, 50, 10, Justification::centredLeft);
-		g.drawText(String("%"), settingsOffsetX + 33, 100, 50, 10, Justification::centredLeft);
-		*/
     }
 }
 
-FifoMonitor::FifoMonitor (NIDAQThread* thread_) : thread (thread_), fillPercentage (0.0)
+FifoMonitor::FifoMonitor (LabJackThread* thread_) : thread (thread_), fillPercentage (0.0)
 {
     startTimer (500); // update fill percentage every 0.5 seconds
 }
@@ -181,7 +159,7 @@ void FifoMonitor::paint (Graphics& g)
     g.fillRoundedRectangle (2, this->getHeight() - 2 - barHeight, this->getWidth() - 4, barHeight, 2);
 }
 
-AIButton::AIButton (int id_, NIDAQThread* thread_) : id (id_), thread (thread_), enabled (true)
+AIButton::AIButton (int id_, LabJackThread* thread_) : id (id_), thread (thread_), enabled (true)
 {
     startTimer (500);
 }
@@ -199,7 +177,7 @@ int AIButton::getId()
 void AIButton::setEnabled (bool enable)
 {
     enabled = enable;
-    thread->mNIDAQ->ai[id]->setEnabled (enabled);
+    thread->mLabJack->ai[id]->setEnabled (enabled);
 }
 
 void AIButton::paintButton (Graphics& g, bool isMouseOver, bool isButtonDown)
@@ -210,7 +188,7 @@ void AIButton::paintButton (Graphics& g, bool isMouseOver, bool isButtonDown)
         g.setColour (Colours::darkgrey);
     g.fillEllipse (0, 0, 15, 15);
 
-    if (enabled && thread->inputAvailable)
+    if (enabled && thread->foundInputSource())
     {
         if (isMouseOver)
             g.setColour (Colours::lightgreen);
@@ -231,7 +209,7 @@ void AIButton::timerCallback()
 {
 }
 
-DIButton::DIButton (int id_, NIDAQThread* thread_) : id (id_), thread (thread_), enabled (true)
+DIButton::DIButton (int id_, LabJackThread* thread_) : id (id_), thread (thread_), enabled (true)
 {
     startTimer (500);
 }
@@ -249,7 +227,7 @@ int DIButton::getId()
 void DIButton::setEnabled (bool enable)
 {
     enabled = enable;
-    thread->mNIDAQ->di[id]->setEnabled (enabled);
+    thread->mLabJack->di[id]->setEnabled (enabled);
 }
 
 void DIButton::paintButton (Graphics& g, bool isMouseOver, bool isButtonDown)
@@ -260,7 +238,7 @@ void DIButton::paintButton (Graphics& g, bool isMouseOver, bool isButtonDown)
         g.setColour (Colours::darkgrey);
     g.fillRoundedRectangle (0, 0, 15, 15, 2);
 
-    if (enabled && thread->inputAvailable)
+    if (enabled && thread->foundInputSource())
     {
         if (isMouseOver)
             g.setColour (Colours::lightgreen);
@@ -281,7 +259,7 @@ void DIButton::timerCallback()
 {
 }
 
-SourceTypeButton::SourceTypeButton (int id_, NIDAQThread* thread_, SOURCE_TYPE source) : id (id_), thread (thread_)
+SourceTypeButton::SourceTypeButton (int id_, LabJackThread* thread_, SOURCE_TYPE source) : id (id_), thread (thread_)
 {
     update (source);
 }
@@ -323,8 +301,8 @@ void SourceTypeButton::timerCallback()
 {
 }
 
-BackgroundLoader::BackgroundLoader (NIDAQThread* thread, NIDAQEditor* editor)
-    : Thread ("NIDAQ Loader"), t (thread), e (editor)
+BackgroundLoader::BackgroundLoader (LabJackThread* thread, LabJackEditor* editor)
+    : Thread ("LabJack Loader"), t (thread), e (editor)
 {
 }
 
@@ -339,32 +317,21 @@ void BackgroundLoader::run()
     /* Let the main GUI know the plugin is done initializing */
     MessageManagerLock mml;
     CoreServices::updateSignalChain (e);
-    CoreServices::sendStatusMessage ("NIDAQ plugin ready for acquisition!");
+    CoreServices::sendStatusMessage ("LabJack plugin ready for acquisition!");
 }
 
-NIDAQEditor::NIDAQEditor (GenericProcessor* parentNode, NIDAQThread* t)
+LabJackEditor::LabJackEditor (GenericProcessor* parentNode, LabJackThread* t)
     : GenericEditor (parentNode), thread (t), currentConfigWindow (nullptr)
 {
     draw();
 }
 
-void NIDAQEditor::draw()
+void LabJackEditor::draw()
 {
-    NIDAQThread* t = thread;
+    LabJackThread* t = thread;
 
-    int nAI;
-    int nDI;
-
-    if (t->getDeviceName() == "Simulated Device")
-    {
-        nAI = 8;
-        nDI = 8;
-    }
-    else
-    {
-        nAI = t->getNumActiveAnalogInputs();
-        nDI = t->getNumActiveDigitalInputs();
-    }
+    int nAI = t->getNumActiveAnalogInputs();
+    int nDI = t->getNumActiveDigitalInputs();
 
     int maxChannelsPerColumn = 4;
     int aiChannelsPerColumn = nAI > 0 && nAI < maxChannelsPerColumn ? nAI : maxChannelsPerColumn;
@@ -372,6 +339,8 @@ void NIDAQEditor::draw()
 
     aiButtons.clear();
     sourceTypeButtons.clear();
+    diButtons.clear();
+    removeAllChildren();
 
     int xOffset = 0;
 
@@ -389,11 +358,7 @@ void NIDAQEditor::draw()
         addAndMakeVisible (a);
         aiButtons.add (a);
 
-        SOURCE_TYPE sourceType = SOURCE_TYPE::RSE;
-        if (thread->foundInputSource())
-            sourceType = thread->getSourceTypeForInput (i);
-
-        SourceTypeButton* b = new SourceTypeButton (i, thread, sourceType);
+        SourceTypeButton* b = new SourceTypeButton (i, thread, thread->getSourceTypeForInput(i));
         b->setBounds (xOffset + 17, y_pos - 1, 32, 17);
         b->changeWidthToFitText();
         b->addListener (this);
@@ -401,8 +366,6 @@ void NIDAQEditor::draw()
         addAndMakeVisible (b);
         sourceTypeButtons.add (b);
     }
-
-    diButtons.clear();
 
     // Draw digital inputs
     for (int i = 0; i < nDI; i++)
@@ -415,7 +378,6 @@ void NIDAQEditor::draw()
         DIButton* b = new DIButton (i, thread);
         b->setBounds (xOffset, y_pos, 15, 15);
         b->addListener (this);
-        //b->setEnabled(thread->foundInputSource());
         addAndMakeVisible (b);
         diButtons.add (b);
     }
@@ -424,7 +386,7 @@ void NIDAQEditor::draw()
 
     deviceSelectBox = new ComboBox ("DeviceSelectBox");
     deviceSelectBox->setBounds (xOffset, 39, 85, 20);
-    Array<NIDAQDevice*> devices = t->getDevices();
+    Array<LabJackDevice*> devices = t->getDevices();
     for (int i = 0; i < t->getNumAvailableDevices(); i++)
     {
         deviceSelectBox->addItem (devices[i]->productName, i + 1);
@@ -438,7 +400,7 @@ void NIDAQEditor::draw()
 
     sampleRateSelectBox = new ComboBox ("SampleRateSelectBox");
     sampleRateSelectBox->setBounds (xOffset, 72, 85, 20);
-    Array<NIDAQ::float64> sampleRates = t->getSampleRates();
+    Array<double> sampleRates = t->getSampleRates();
     for (int i = 0; i < sampleRates.size(); i++)
     {
         sampleRateSelectBox->addItem (String (sampleRates[i]) + " S/s", i + 1);
@@ -452,7 +414,6 @@ void NIDAQEditor::draw()
     Array<SettingsRange> voltageRanges = t->getVoltageRanges();
     for (int i = 0; i < voltageRanges.size(); i++)
     {
-        //String rangeString = String(voltageRanges[i].min) + " - " + String(voltageRanges[i].max) + " V";
         String rangeString = String (voltageRanges[i].min) + " to " + String (voltageRanges[i].max) + " V";
         voltageRangeSelectBox->addItem (rangeString, i + 1);
     }
@@ -462,7 +423,6 @@ void NIDAQEditor::draw()
 
     fifoMonitor = new FifoMonitor (thread);
     fifoMonitor->setBounds (xOffset + 2, 105, 70, 12);
-    //addAndMakeVisible(fifoMonitor);
 
     configureDeviceButton = new UtilityButton ("...");
     configureDeviceButton->setFont (FontOptions ((12.0f)));
@@ -479,11 +439,10 @@ void NIDAQEditor::draw()
     background->toBack();
     background->repaint();
 
-    //TODO: Why this line casuses crash in editor->update in v6?
-    //setDisplayName("NIDAQmx-(" + t->getProductName() + ")");
+    //setDisplayName("LabJack-(" + t->getProductName() + ")");
 }
 
-void NIDAQEditor::update (int numAnalog, int numDigital, int digitalReadSize)
+void LabJackEditor::update (int numAnalog, int numDigital, int digitalReadSize)
 {
     if (numAnalog != thread->getNumActiveAnalogInputs())
     {
@@ -511,11 +470,11 @@ void NIDAQEditor::update (int numAnalog, int numDigital, int digitalReadSize)
     draw();
 }
 
-NIDAQEditor::~NIDAQEditor()
+LabJackEditor::~LabJackEditor()
 {
 }
 
-void NIDAQEditor::startAcquisition()
+void LabJackEditor::startAcquisition()
 {
     //Disable all source type buttons
     for (auto& button : sourceTypeButtons)
@@ -530,7 +489,7 @@ void NIDAQEditor::startAcquisition()
     configureDeviceButton->setEnabled (false);
 }
 
-void NIDAQEditor::stopAcquisition()
+void LabJackEditor::stopAcquisition()
 {
     //Enable all source type buttons
     for (auto& button : sourceTypeButtons)
@@ -546,14 +505,14 @@ void NIDAQEditor::stopAcquisition()
 }
 
 /** Respond to button presses */
-void NIDAQEditor::buttonClicked (Button* button)
+void LabJackEditor::buttonClicked (Button* button)
 {
     // Ignore any button presses if there is no input source
     if (thread->foundInputSource())
         buttonEvent (button);
 }
 
-void NIDAQEditor::comboBoxChanged (ComboBox* comboBox)
+void LabJackEditor::comboBoxChanged (ComboBox* comboBox)
 {
     if (comboBox == deviceSelectBox)
     {
@@ -596,7 +555,7 @@ void NIDAQEditor::comboBoxChanged (ComboBox* comboBox)
     }
 }
 
-void NIDAQEditor::buttonEvent (Button* button)
+void LabJackEditor::buttonEvent (Button* button)
 {
     if (aiButtons.contains ((AIButton*) button))
     {
@@ -633,7 +592,7 @@ void NIDAQEditor::buttonEvent (Button* button)
     }
 }
 
-void NIDAQEditor::saveCustomParametersToXml (XmlElement* xml)
+void LabJackEditor::saveCustomParametersToXml (XmlElement* xml)
 {
     xml->setAttribute ("deviceName", thread->getDeviceName());
     xml->setAttribute ("sampleRate", thread->getSampleRate());
@@ -649,12 +608,12 @@ void NIDAQEditor::saveCustomParametersToXml (XmlElement* xml)
     xml->setAttribute ("digitalPortStates", digitalPortStates);
 }
 
-void NIDAQEditor::loadCustomParametersFromXml (XmlElement* xml)
+void LabJackEditor::loadCustomParametersFromXml (XmlElement* xml)
 {
-    String deviceToLoad = xml->getStringAttribute ("deviceName", "NIDAQmx");
+    String deviceToLoad = xml->getStringAttribute ("deviceName", "LabJack");
 
     // Load device
-    if (! deviceToLoad.equalsIgnoreCase ("NIDAQmx"))
+    if (! deviceToLoad.equalsIgnoreCase ("LabJack"))
     {
         int deviceIdx = thread->swapConnection (deviceToLoad);
         if (deviceIdx >= 0)
@@ -727,7 +686,7 @@ void NIDAQEditor::loadCustomParametersFromXml (XmlElement* xml)
     draw();
 }
 
-PopupConfigurationWindow::PopupConfigurationWindow (NIDAQEditor* editor_)
+PopupConfigurationWindow::PopupConfigurationWindow (LabJackEditor* editor_)
     : editor (editor_)
 {
     //tableHeader.reset(new TableHeaderComponent());

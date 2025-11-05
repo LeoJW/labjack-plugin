@@ -21,14 +21,14 @@
 
 */
 
-#ifndef __NIDAQCOMPONENTS_H__
-#define __NIDAQCOMPONENTS_H__
+#ifndef __LABJACKCOMPONENTS_H__
+#define __LABJACKCOMPONENTS_H__
 
 #include <DataThreadHeaders.h>
 #include <stdio.h>
 #include <string.h>
 
-#include "nidaq-api/NIDAQmx.h"
+#include "LabJackM.h"
 
 #define MAX_NUM_AI_CHANNELS 32
 #define MAX_NUM_DI_CHANNELS 32
@@ -46,12 +46,8 @@
 #define ERR_BUFF_SIZE 2048
 
 #define STR2CHR(jString) ((jString).toUTF8())
-#define DAQmxErrChk(functionCall)             \
-    if (DAQmxFailed (error = (functionCall))) \
-        goto Error;                           \
-    else
 
-class NIDAQmx;
+class LabJack;
 class InputChannel;
 class AnalogInput;
 class DigitalInput;
@@ -66,9 +62,9 @@ enum SOURCE_TYPE
 
 struct SettingsRange
 {
-    NIDAQ::float64 min, max;
+    double min, max;
     SettingsRange() : min (0), max (0) {}
-    SettingsRange (NIDAQ::float64 min_, NIDAQ::float64 max_)
+    SettingsRange (double min_, double max_)
         : min (min_), max (max_) {}
 };
 
@@ -98,7 +94,7 @@ private:
 class AnalogInput : public InputChannel
 {
 public:
-    AnalogInput (String name, NIDAQ::int32 terminalConfig);
+    AnalogInput (String name, int terminalConfig);
     AnalogInput() : InputChannel() {};
     ~AnalogInput() {};
 
@@ -110,24 +106,24 @@ private:
     Array<SOURCE_TYPE> sourceTypes;
 };
 
-class NIDAQDevice
+class LabJackDevice
 {
 public:
-    NIDAQDevice (String name_) : name (name_) {};
-    NIDAQDevice() {};
-    ~NIDAQDevice() {};
+    LabJackDevice (String name_) : name (name_) {};
+    LabJackDevice() {};
+    ~LabJackDevice() {};
 
     String getName() { return name; }
 
     String productName;
 
-    NIDAQ::int32 deviceCategory;
-    NIDAQ::uInt32 productNum;
-    NIDAQ::uInt32 serialNum;
-    NIDAQ::uInt32 numAIChannels;
-    NIDAQ::uInt32 numAOChannels;
-    NIDAQ::uInt32 numDIChannels;
-    NIDAQ::uInt32 numDOChannels;
+    int deviceCategory;
+    unsigned int productNum;
+    unsigned int serialNum;
+    unsigned int numAIChannels;
+    unsigned int numAOChannels;
+    unsigned int numDIChannels;
+    unsigned int numDOChannels;
 
     bool isUSBDevice;
     bool simAISamplingSupported;
@@ -137,7 +133,7 @@ public:
     SettingsRange sampleRateRange;
 
     Array<SettingsRange> voltageRanges;
-    Array<NIDAQ::float64> adcResolutions;
+    Array<double> adcResolutions;
 
     Array<std::string> digitalPortNames;
     Array<bool> digitalPortStates;
@@ -146,36 +142,36 @@ private:
     String name;
 };
 
-class NIDAQmxDeviceManager
+class LabJackDeviceManager
 {
 public:
-    NIDAQmxDeviceManager() {};
-    ~NIDAQmxDeviceManager() {};
+    LabJackDeviceManager() {};
+    ~LabJackDeviceManager() {};
 
     void scanForDevices();
 
     int getNumAvailableDevices() { return devices.size(); }
 
     int getDeviceIndexFromName (String deviceName);
-    NIDAQDevice* getDeviceAtIndex (int index) { return devices[index]; }
+    LabJackDevice* getDeviceAtIndex (int index) { return devices[index]; }
 
-    NIDAQDevice* getDeviceFromName (String deviceName);
+    LabJackDevice* getDeviceFromName (String deviceName);
 
-    friend class NIDAQThread;
+    friend class LabJackThread;
 
 private:
-    OwnedArray<NIDAQDevice> devices;
+    OwnedArray<LabJackDevice> devices;
     int activeDeviceIndex;
 };
 
-class NIDAQmx : public Thread
+class LabJack : public Thread
 {
 public:
-    NIDAQmx (NIDAQDevice* device_);
-    ~NIDAQmx() {};
+    LabJack (LabJackDevice* device_);
+    ~LabJack() {};
 
     /* Pointer to the active device */
-    NIDAQDevice* device;
+    LabJackDevice* device;
 
     /* Connects to the active device */
     void connect();
@@ -185,7 +181,7 @@ public:
     String getSerialNumber() { return String (device->serialNum); };
 
     /* Analog configuration */
-    NIDAQ::float64 getSampleRate() { return sampleRates[sampleRateIndex]; };
+    double getSampleRate() { return sampleRates[sampleRateIndex]; };
     void setSampleRate (int index) { sampleRateIndex = index; };
 
     SettingsRange getVoltageRange() { return device->voltageRanges[voltageRangeIndex]; };
@@ -213,16 +209,16 @@ public:
 
     void run();
 
-    Array<NIDAQ::float64> sampleRates;
+    Array<double> sampleRates;
 
     OwnedArray<AnalogInput> ai;
     OwnedArray<InputChannel> di;
 
-    friend class NIDAQThread;
+    friend class LabJackThread;
 
 private:
-    /* Manages connected NIDAQ devices */
-    ScopedPointer<NIDAQmxDeviceManager> dm;
+    /* Manages connected LabJack devices */
+    ScopedPointer<LabJackDeviceManager> dm;
 
     int deviceIndex = 0;
     int sampleRateIndex = 0;
@@ -233,9 +229,9 @@ private:
     int numActiveAnalogInputs = DEFAULT_NUM_ANALOG_INPUTS; // 8
     int numActiveDigitalInputs = DEFAULT_NUM_DIGITAL_INPUTS; // 8
 
-    HeapBlock<NIDAQ::float64> ai_data;
+    HeapBlock<double> ai_data;
 
-    HeapBlock<NIDAQ::uInt32> eventCodes;
+    HeapBlock<unsigned int> eventCodes;
 
     int64 ai_timestamp;
     uint64 eventCode;
@@ -245,4 +241,4 @@ private:
     DataBuffer* aiBuffer;
 };
 
-#endif // __NIDAQCOMPONENTS_H__
+#endif // __LABJACKCOMPONENTS_H__

@@ -21,37 +21,36 @@
 
 */
 
-#ifndef __NIDAQTHREAD_H__
-#define __NIDAQTHREAD_H__
+#ifndef __LABJACKTHREAD_H__
+#define __LABJACKTHREAD_H__
 
 #include <DataThreadHeaders.h>
 #include <cmath>
 #include <stdio.h>
 #include <string.h>
 
-#include "NIDAQComponents.h"
-#include "nidaq-api/NIDAQmx.h"
+#include "LabJackComponents.h"
 
 class SourceNode;
-class NIDAQThread;
-class NIDAQEditor;
+class LabJackThread;
+class LabJackEditor;
 
 /**
 
-	Communicates with NI-DAQmx.
+	Communicates with LabJack devices.
 
 	@see DataThread, SourceNode
 
 */
 
-class NIDAQThread : public DataThread
+class LabJackThread : public DataThread
 {
 public:
     /** Constructor */
-    NIDAQThread (SourceNode* sn);
+    LabJackThread (SourceNode* sn);
 
     /** Destructor */
-    ~NIDAQThread();
+    ~LabJackThread();
 
     /** Create the DataThread */
     static DataThread* createDataThread (SourceNode* sn);
@@ -59,7 +58,7 @@ public:
     /** Create the custom editor */
     std::unique_ptr<GenericEditor> createEditor (SourceNode* sn);
 
-    /** Not used -- buffer is updated by NIDAQComponents class */
+    /** Not used -- buffer is updated by LabJackComponents class */
     bool updateBuffer();
 
     /** Returns true if the data source is connected, false otherwise.*/
@@ -91,44 +90,43 @@ public:
                          OwnedArray<DeviceInfo>* devices,
                          OwnedArray<ConfigurationObject>* configurationObjects) override;
 
-    String getDeviceName() const { return mNIDAQ->device->getName(); };
-    String getProductName() const { return mNIDAQ->device->productName; };
+    String getDeviceName() const { return mLabJack->device->getName(); };
+    String getProductName() const { return mLabJack->device->productName; };
 
     void updateAnalogChannels();
     void updateDigitalChannels();
 
     // Returns total number of available analog inputs on device
-    int getTotalAvailableAnalogInputs() { return mNIDAQ->device->numAIChannels; };
+    int getTotalAvailableAnalogInputs() { return mLabJack->device->numAIChannels; };
 
     // Returns total number of available digital inputs on device
-    int getTotalAvailableDigitalInputs() { return mNIDAQ->device->numDIChannels; };
-    //int getDigitalReadSize() const { return mNIDAQ->device->getDigitalReadSize(); };
+    int getTotalAvailableDigitalInputs() { return mLabJack->device->numDIChannels; };
 
     // Returns number of currently active analog inputs
-    int getNumActiveAnalogInputs() { return mNIDAQ->getNumActiveAnalogInputs(); };
-    void setNumActiveAnalogChannels (int numChannels) { mNIDAQ->setNumActiveAnalogInputs (numChannels); };
+    int getNumActiveAnalogInputs() { return mLabJack->getNumActiveAnalogInputs(); };
+    void setNumActiveAnalogChannels (int numChannels) { mLabJack->setNumActiveAnalogInputs (numChannels); };
 
     // Returns number of currently active digital inputs
-    int getNumActiveDigitalInputs() { return mNIDAQ->getNumActiveDigitalInputs(); };
-    void setNumActiveDigitalChannels (int numChannels) { mNIDAQ->setNumActiveDigitalInputs (numChannels); };
+    int getNumActiveDigitalInputs() { return mLabJack->getNumActiveDigitalInputs(); };
+    void setNumActiveDigitalChannels (int numChannels) { mLabJack->setNumActiveDigitalInputs (numChannels); };
 
     // Returns size of current digital read setting
-    int getDigitalReadSize() { return mNIDAQ->getDigitalReadSize(); };
-    void setDigitalReadSize (int size) { mNIDAQ->setDigitalReadSize (size); };
+    int getDigitalReadSize() { return mLabJack->getDigitalReadSize(); };
+    void setDigitalReadSize (int size) { mLabJack->setDigitalReadSize (size); };
 
     // Returns the state of the digital ports to be used as input
-    int getNumPorts() { return mNIDAQ->getNumPorts(); };
-    bool getPortState (int portIdx) { return mNIDAQ->getPortState (portIdx); };
-    void setPortState (int portIdx, bool state) { mNIDAQ->setPortState (portIdx, state); };
+    int getNumPorts() { return mLabJack->getNumPorts(); };
+    bool getPortState (int portIdx) { return mLabJack->getPortState (portIdx); };
+    void setPortState (int portIdx, bool state) { mLabJack->setPortState (portIdx, state); };
 
     // Get a list of available devices
-    Array<NIDAQDevice*> getDevices();
+    Array<LabJackDevice*> getDevices();
     int getDeviceIndex() { return deviceIndex; };
 
     Array<SettingsRange> getVoltageRanges();
     int getVoltageRangeIndex() { return voltageRangeIndex; };
 
-    Array<NIDAQ::float64> getSampleRates();
+    Array<double> getSampleRates();
     int getSampleRateIndex() { return sampleRateIndex; };
 
     bool toggleAIChannel (int channelIndex);
@@ -166,21 +164,21 @@ public:
     friend class DIButton;
     friend class SourceTypeButton;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (NIDAQThread);
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LabJackThread);
 
 private:
-    NIDAQEditor* editor;
+    LabJackEditor* editor;
 
-    /* Manages connected NIDAQ devices */
-    ScopedPointer<NIDAQmxDeviceManager> dm;
+    /* Manages connected LabJack devices */
+    ScopedPointer<LabJackDeviceManager> dm;
 
     /* Flag any available devices */
     bool inputAvailable;
 
-    /* Handle to current NIDAQ device */
-    ScopedPointer<NIDAQmx> mNIDAQ;
+    /* Handle to current LabJack device */
+    ScopedPointer<LabJack> mLabJack;
 
-    /* Array of source streams -- one per connected NIDAQ device */
+    /* Array of source streams -- one per connected LabJack device */
     OwnedArray<DataStream> sourceStreams;
 
     /* Selectable device properties */
@@ -197,4 +195,4 @@ private:
     Array<float> fillPercentage;
 };
 
-#endif // __NIDAQTHREAD_H__
+#endif // __LABJACKTHREAD_H__
